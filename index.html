@@ -170,14 +170,6 @@
     const GOAL_W = 130;
     const GOAL_D = 22;
 
-    // ========== YOUR REQUESTED NAMES ==========
-    const YOUR_TEAM_NAMES = [
-      "Loki", "Thor", "Doom", "Son", "Ronaldo"
-    ];
-    const AI_TEAM_NAMES = [
-      "Messi", "Neymar", "Ronaldinho", "Superman", "Yashin"
-    ];
-
     let scoreYou = 0;
     let scoreAI = 0;
     let keys = {};
@@ -291,7 +283,7 @@
         ctx.lineTo(x + 8, y + 16);
         ctx.stroke();
 
-        // Body (shirt)
+        // Body
         ctx.fillStyle = this.color;
         ctx.beginPath();
         ctx.roundRect(x - 10, y - 12, 20, 18, 4);
@@ -328,7 +320,6 @@
         ctx.textAlign = 'center';
         ctx.fillText(this.name, x, y - 30);
 
-        // Human indicator
         if (this.isHuman) {
           ctx.beginPath();
           ctx.arc(x, y - 5, 3, 0, Math.PI * 2);
@@ -368,7 +359,7 @@
           this.vy *= -0.75;
         }
 
-        // Left goal
+        // Left goal (AI scores)
         if (this.x - this.radius < FIELD.x) {
           if (this.y > H/2 - GOAL_W/2 && this.y < H/2 + GOAL_W/2) {
             scoreAI++;
@@ -382,7 +373,7 @@
           }
         }
 
-        // Right goal
+        // Right goal (You score)
         if (this.x + this.radius > FIELD.x + FIELD.w) {
           if (this.y > H/2 - GOAL_W/2 && this.y < H/2 + GOAL_W/2) {
             scoreYou++;
@@ -421,30 +412,17 @@
     function createPlayers() {
       players = [];
 
-      // YOUR TEAM: Loki, Thor, Doom (you), Son, Ronaldo
-      players.push(new Player(FIELD.x + 55, H/2, 'you', YOUR_TEAM_NAMES[0]));          // Loki (GK)
-      players.push(new Player(FIELD.x + 155, H/2 - 115, 'you', YOUR_TEAM_NAMES[1]));   // Thor
-      players.push(new Player(FIELD.x + 155, H/2 + 115, 'you', YOUR_TEAM_NAMES[2]));   // (will be reassigned)
-      players.push(new Player(FIELD.x + 290, H/2, 'you', YOUR_TEAM_NAMES[2], true));   // Doom (YOU)
-      players.push(new Player(FIELD.x + 380, H/2 - 70, 'you', YOUR_TEAM_NAMES[3]));    // Son
-      // Wait - need 5 players. Fix properly below
-    }
-
-    // Proper creation
-    function createPlayers() {
-      players = [];
-
-      // YOUR TEAM (left side)
-      // 0: Loki (GK), 1: Thor, 2: Doom (Human), 3: Son, 4: Ronaldo
-      players.push(new Player(FIELD.x + 55,  H/2,       'you', "Loki"));
+      // ========== YOUR TEAM ==========
+      // Loki, Thor, Doom (YOU), Son, Ronaldo
+      players.push(new Player(FIELD.x + 55,  H/2,       'you', "Loki"));        // GK
       players.push(new Player(FIELD.x + 155, H/2 - 115, 'you', "Thor"));
       players.push(new Player(FIELD.x + 155, H/2 + 115, 'you', "Son"));
-      players.push(new Player(FIELD.x + 290, H/2,       'you', "Doom", true)); // YOU
+      players.push(new Player(FIELD.x + 290, H/2,       'you', "Doom", true)); // YOU (Doom)
       players.push(new Player(FIELD.x + 380, H/2 - 70,  'you', "Ronaldo"));
 
-      // AI TEAM (right side)
+      // ========== AI TEAM ==========
       // Messi, Neymar, Ronaldinho, Superman, Yashin
-      players.push(new Player(FIELD.x + FIELD.w - 55,  H/2,       'ai', "Yashin"));      // GK
+      players.push(new Player(FIELD.x + FIELD.w - 55,  H/2,       'ai', "Yashin"));     // GK
       players.push(new Player(FIELD.x + FIELD.w - 155, H/2 - 115, 'ai', "Messi"));
       players.push(new Player(FIELD.x + FIELD.w - 155, H/2 + 115, 'ai', "Neymar"));
       players.push(new Player(FIELD.x + FIELD.w - 290, H/2,       'ai', "Ronaldinho"));
@@ -487,8 +465,7 @@
       matchSeconds += 1;
 
       const minutes = Math.floor(matchSeconds);
-      const display = String(minutes).padStart(2, '0') + ":00";
-      document.getElementById('timer').textContent = display;
+      document.getElementById('timer').textContent = String(minutes).padStart(2, '0') + ":00";
 
       if (minutes >= 90) {
         endMatch();
@@ -618,7 +595,6 @@
     }
 
     function gameLoop(timestamp) {
-      const dt = Math.min((timestamp - lastTime) / 16.67, 2);
       lastTime = timestamp;
 
       for (const p of players) p.update();
@@ -636,9 +612,7 @@
 
     window.addEventListener('keydown', e => {
       keys[e.key] = true;
-      if (e.key === 'r' || e.key === 'R') {
-        restartMatch();
-      }
+      if (e.key === 'r' || e.key === 'R') restartMatch();
     });
     window.addEventListener('keyup', e => {
       keys[e.key] = false;
@@ -657,6 +631,7 @@
       }
     });
 
+    // Start game
     ball = new Ball();
     createPlayers();
     setInterval(updateTimer, 1000);
