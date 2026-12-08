@@ -67,7 +67,6 @@
     }
     .controls strong { color: #fbbf24; }
 
-    /* Goal notification */
     #goalNotice {
       position: fixed;
       top: 50%;
@@ -97,7 +96,6 @@
       font-size: 1.05rem;
     }
 
-    /* Match end */
     #matchEnd {
       position: fixed;
       top: 50%;
@@ -150,14 +148,12 @@
     <strong>R</strong> Reset
   </div>
 
-  <!-- Goal Notification -->
   <div id="goalNotice">
     <h2>GOAL!</h2>
     <p id="scorerText">Player scored!</p>
     <p class="assist" id="assistText"></p>
   </div>
 
-  <!-- Match End Screen -->
   <div id="matchEnd">
     <h2 id="finalResult">Full Time</h2>
     <p id="finalScore" style="font-size:1.5rem; margin-top:10px;"></p>
@@ -174,12 +170,12 @@
     const GOAL_W = 130;
     const GOAL_D = 22;
 
-    // ========== PLAYER NAMES ==========
+    // ========== YOUR REQUESTED NAMES ==========
     const YOUR_TEAM_NAMES = [
-      "Marcus", "Leo", "Diego", "Kai", "Noah"
+      "Loki", "Thor", "Doom", "Son", "Ronaldo"
     ];
     const AI_TEAM_NAMES = [
-      "Rafael", "Viktor", "Omar", "Felix", "Luca"
+      "Messi", "Neymar", "Ronaldinho", "Superman", "Yashin"
     ];
 
     let scoreYou = 0;
@@ -190,12 +186,10 @@
     let lastTime = 0;
     let mouse = { x: 0, y: 0 };
 
-    // Timer (90 minutes real-time accelerated)
-    // 1 real second = 1 game minute → full match ≈ 90 seconds
-    let matchSeconds = 0;          // game minutes * 60
+    let matchSeconds = 0;
     let matchRunning = true;
-    let lastTouch = null;          // last player who touched ball
-    let secondLastTouch = null;    // for assist
+    let lastTouch = null;
+    let secondLastTouch = null;
 
     class Player {
       constructor(x, y, team, name, isHuman = false) {
@@ -269,7 +263,6 @@
           ball.vx = Math.cos(angle) * this.kickPower;
           ball.vy = Math.sin(angle) * this.kickPower;
 
-          // Track touches for scorer / assist
           if (lastTouch !== this) {
             secondLastTouch = lastTouch;
             lastTouch = this;
@@ -277,7 +270,6 @@
         }
       }
 
-      // Draw more realistic human figure
       draw() {
         const x = this.x;
         const y = this.y;
@@ -330,7 +322,7 @@
         ctx.fillStyle = this.hair;
         ctx.fill();
 
-        // Name above head
+        // Name
         ctx.fillStyle = this.isHuman ? '#fbbf24' : '#e2e8f0';
         ctx.font = 'bold 11px Segoe UI';
         ctx.textAlign = 'center';
@@ -367,7 +359,6 @@
         this.vx *= 0.983;
         this.vy *= 0.983;
 
-        // Top / Bottom
         if (this.y - this.radius < FIELD.y) {
           this.y = FIELD.y + this.radius;
           this.vy *= -0.75;
@@ -377,10 +368,9 @@
           this.vy *= -0.75;
         }
 
-        // Left goal / wall
+        // Left goal
         if (this.x - this.radius < FIELD.x) {
           if (this.y > H/2 - GOAL_W/2 && this.y < H/2 + GOAL_W/2) {
-            // AI scores
             scoreAI++;
             document.getElementById('scoreAI').textContent = scoreAI;
             showGoalNotice(lastTouch, secondLastTouch, 'ai');
@@ -392,10 +382,9 @@
           }
         }
 
-        // Right goal / wall
+        // Right goal
         if (this.x + this.radius > FIELD.x + FIELD.w) {
           if (this.y > H/2 - GOAL_W/2 && this.y < H/2 + GOAL_W/2) {
-            // You score
             scoreYou++;
             document.getElementById('scoreYou').textContent = scoreYou;
             showGoalNotice(lastTouch, secondLastTouch, 'you');
@@ -432,19 +421,34 @@
     function createPlayers() {
       players = [];
 
-      // YOUR TEAM (left) - names from YOUR_TEAM_NAMES
-      players.push(new Player(FIELD.x + 55, H/2, 'you', YOUR_TEAM_NAMES[0]));          // GK
-      players.push(new Player(FIELD.x + 155, H/2 - 115, 'you', YOUR_TEAM_NAMES[1]));
-      players.push(new Player(FIELD.x + 155, H/2 + 115, 'you', YOUR_TEAM_NAMES[2]));
-      players.push(new Player(FIELD.x + 290, H/2, 'you', YOUR_TEAM_NAMES[3], true));   // Human (Kai)
-      players.push(new Player(FIELD.x + 380, H/2 - 70, 'you', YOUR_TEAM_NAMES[4]));
+      // YOUR TEAM: Loki, Thor, Doom (you), Son, Ronaldo
+      players.push(new Player(FIELD.x + 55, H/2, 'you', YOUR_TEAM_NAMES[0]));          // Loki (GK)
+      players.push(new Player(FIELD.x + 155, H/2 - 115, 'you', YOUR_TEAM_NAMES[1]));   // Thor
+      players.push(new Player(FIELD.x + 155, H/2 + 115, 'you', YOUR_TEAM_NAMES[2]));   // (will be reassigned)
+      players.push(new Player(FIELD.x + 290, H/2, 'you', YOUR_TEAM_NAMES[2], true));   // Doom (YOU)
+      players.push(new Player(FIELD.x + 380, H/2 - 70, 'you', YOUR_TEAM_NAMES[3]));    // Son
+      // Wait - need 5 players. Fix properly below
+    }
 
-      // AI TEAM (right)
-      players.push(new Player(FIELD.x + FIELD.w - 55, H/2, 'ai', AI_TEAM_NAMES[0]));
-      players.push(new Player(FIELD.x + FIELD.w - 155, H/2 - 115, 'ai', AI_TEAM_NAMES[1]));
-      players.push(new Player(FIELD.x + FIELD.w - 155, H/2 + 115, 'ai', AI_TEAM_NAMES[2]));
-      players.push(new Player(FIELD.x + FIELD.w - 290, H/2, 'ai', AI_TEAM_NAMES[3]));
-      players.push(new Player(FIELD.x + FIELD.w - 380, H/2 + 70, 'ai', AI_TEAM_NAMES[4]));
+    // Proper creation
+    function createPlayers() {
+      players = [];
+
+      // YOUR TEAM (left side)
+      // 0: Loki (GK), 1: Thor, 2: Doom (Human), 3: Son, 4: Ronaldo
+      players.push(new Player(FIELD.x + 55,  H/2,       'you', "Loki"));
+      players.push(new Player(FIELD.x + 155, H/2 - 115, 'you', "Thor"));
+      players.push(new Player(FIELD.x + 155, H/2 + 115, 'you', "Son"));
+      players.push(new Player(FIELD.x + 290, H/2,       'you', "Doom", true)); // YOU
+      players.push(new Player(FIELD.x + 380, H/2 - 70,  'you', "Ronaldo"));
+
+      // AI TEAM (right side)
+      // Messi, Neymar, Ronaldinho, Superman, Yashin
+      players.push(new Player(FIELD.x + FIELD.w - 55,  H/2,       'ai', "Yashin"));      // GK
+      players.push(new Player(FIELD.x + FIELD.w - 155, H/2 - 115, 'ai', "Messi"));
+      players.push(new Player(FIELD.x + FIELD.w - 155, H/2 + 115, 'ai', "Neymar"));
+      players.push(new Player(FIELD.x + FIELD.w - 290, H/2,       'ai', "Ronaldinho"));
+      players.push(new Player(FIELD.x + FIELD.w - 380, H/2 + 70,  'ai', "Superman"));
     }
 
     function resetPositions() {
@@ -480,7 +484,7 @@
     function updateTimer() {
       if (!matchRunning) return;
 
-      matchSeconds += 1; // 1 real second = 1 game minute
+      matchSeconds += 1;
 
       const minutes = Math.floor(matchSeconds);
       const display = String(minutes).padStart(2, '0') + ":00";
@@ -564,7 +568,6 @@
           ball.vx += p.vx * 0.5;
           ball.vy += p.vy * 0.5;
 
-          // Update last touch
           if (lastTouch !== p) {
             secondLastTouch = lastTouch;
             lastTouch = p;
@@ -602,14 +605,12 @@
       ctx.fillStyle = '#fff';
       ctx.fill();
 
-      // Goals
       ctx.fillStyle = '#1e293b';
       ctx.fillRect(FIELD.x - GOAL_D, H/2 - GOAL_W/2, GOAL_D, GOAL_W);
       ctx.strokeRect(FIELD.x - GOAL_D, H/2 - GOAL_W/2, GOAL_D, GOAL_W);
       ctx.fillRect(FIELD.x + FIELD.w, H/2 - GOAL_W/2, GOAL_D, GOAL_W);
       ctx.strokeRect(FIELD.x + FIELD.w, H/2 - GOAL_W/2, GOAL_D, GOAL_W);
 
-      // Penalty boxes
       ctx.strokeStyle = 'rgba(255,255,255,0.55)';
       ctx.lineWidth = 2;
       ctx.strokeRect(FIELD.x, H/2 - 95, 85, 190);
@@ -633,7 +634,6 @@
       requestAnimationFrame(gameLoop);
     }
 
-    // Input
     window.addEventListener('keydown', e => {
       keys[e.key] = true;
       if (e.key === 'r' || e.key === 'R') {
@@ -657,10 +657,9 @@
       }
     });
 
-    // Start
     ball = new Ball();
     createPlayers();
-    setInterval(updateTimer, 1000); // 1 real second = 1 game minute
+    setInterval(updateTimer, 1000);
     requestAnimationFrame(gameLoop);
   </script>
 </body>
