@@ -33,23 +33,24 @@
       border-radius: 8px;
       background: #166534;
       box-shadow: 0 10px 40px rgba(0,0,0,0.5);
-      cursor: none;
+      cursor: crosshair;
     }
     .controls {
       margin-top: 14px;
       color: #94a3b8;
-      font-size: 0.9rem;
+      font-size: 0.95rem;
       text-align: center;
+      line-height: 1.6;
     }
     .controls strong { color: #fbbf24; }
     #scoreBoard {
       display: flex;
-      gap: 40px;
+      gap: 50px;
       margin-bottom: 12px;
-      font-size: 1.6rem;
+      font-size: 1.7rem;
       font-weight: bold;
     }
-    .team-score { display: flex; align-items: center; gap: 10px; }
+    .team-score { display: flex; align-items: center; gap: 12px; }
     .blue { color: #60a5fa; }
     .red { color: #f87171; }
   </style>
@@ -62,8 +63,11 @@
   </div>
   <canvas id="gameCanvas" width="1000" height="600"></canvas>
   <div class="controls">
-    <strong>Arrow Keys / WASD</strong> = Move &nbsp;&nbsp;|&nbsp;&nbsp;
-    <strong>Space</strong> = Kick &nbsp;&nbsp;|&nbsp;&nbsp;
+    <strong>W</strong> = Forward &nbsp;&nbsp;
+    <strong>A</strong> = Left &nbsp;&nbsp;
+    <strong>S</strong> = Back &nbsp;&nbsp;
+    <strong>D</strong> = Right<br>
+    <strong>Mouse Click</strong> = Shoot &nbsp;&nbsp;|&nbsp;&nbsp;
     <strong>R</strong> = Reset
   </div>
 
@@ -73,20 +77,19 @@
     const W = canvas.width;
     const H = canvas.height;
 
-    // Field dimensions
+    // Field
     const FIELD = { x: 40, y: 30, w: 920, h: 540 };
     const GOAL_W = 120;
     const GOAL_D = 20;
 
-    // Game state
     let scoreYou = 0;
     let scoreAI = 0;
     let keys = {};
     let ball = null;
     let players = [];
     let lastTime = 0;
+    let mouse = { x: 0, y: 0 };
 
-    // Player class
     class Player {
       constructor(x, y, team, isHuman = false) {
         this.x = x;
@@ -94,31 +97,33 @@
         this.vx = 0;
         this.vy = 0;
         this.radius = 14;
-        this.team = team; // 'you' or 'ai'
+        this.team = team;
         this.isHuman = isHuman;
-        this.speed = isHuman ? 3.2 : 2.4;
-        this.kickPower = 9;
+        this.speed = isHuman ? 3.4 : 2.5;
+        this.kickPower = 10;
         this.color = team === 'you' ? '#3b82f6' : '#ef4444';
-        this.number = 0;
       }
 
       update(dt) {
         if (this.isHuman) {
-          // Human control
           this.vx = 0;
           this.vy = 0;
-          if (keys['ArrowUp'] || keys['w'] || keys['W']) this.vy = -this.speed;
-          if (keys['ArrowDown'] || keys['s'] || keys['S']) this.vy = this.speed;
-          if (keys['ArrowLeft'] || keys['a'] || keys['A']) this.vx = -this.speed;
-          if (keys['ArrowRight'] || keys['d'] || keys['D']) this.vx = this.speed;
 
-          // Normalize diagonal
+          // W = Forward (up)
+          if (keys['w'] || keys['W']) this.vy = -this.speed;
+          // S = Back (down)
+          if (keys['s'] || keys['S']) this.vy = this.speed;
+          // A = Left
+          if (keys['a'] || keys['A']) this.vx = -this.speed;
+          // D = Right
+          if (keys['d'] || keys['D']) this.vx = this.speed;
+
+          // Diagonal normalization
           if (this.vx !== 0 && this.vy !== 0) {
             this.vx *= 0.707;
             this.vy *= 0.707;
           }
         } else {
-          // Simple AI
           this.aiBehavior();
         }
 
@@ -131,46 +136,46 @@
       }
 
       aiBehavior() {
-        const target = ball;
-        const dist = Math.hypot(target.x - this.x, target.y - this.y);
+        const dist = Math.hypot(ball.x - this.x, ball.y - this.y);
 
-        // Move towards ball if close enough or random chance
-        if (dist < 180 || Math.random() < 0.02) {
-          const angle = Math.atan2(target.y - this.y, target.x - this.x);
-          this.vx = Math.cos(angle) * this.speed * 0.9;
-          this.vy = Math.sin(angle) * this.speed * 0.9;
+        if (dist < 200 || Math.random() < 0.015) {
+          const angle = Math.atan2(ball.y - this.y, ball.x - this.x);
+          this.vx = Math.cos(angle) * this.speed * 0.95;
+          this.vy = Math.sin(angle) * this.speed * 0.95;
 
-          // Kick if very close
-          if (dist < 28 && Math.random() < 0.08) {
+          if (dist < 30 && Math.random() < 0.1) {
             this.kick();
           }
         } else {
-          // Return to formation slightly
-          this.vx *= 0.9;
-          this.vy *= 0.9;
+          this.vx *= 0.92;
+          this.vy *= 0.92;
         }
       }
 
-      kick() {
+      kick(targetX = null, targetY = null) {
         const dist = Math.hypot(ball.x - this.x, ball.y - this.y);
-        if (dist < 32) {
-          const angle = Math.atan2(ball.y - this.y, ball.x - this.x);
+        if (dist < 36) {
+          let angle;
+          if (targetX !== null && targetY !== null) {
+            // Kick towards mouse position
+            angle = Math.atan2(targetY - this.y, targetX - this.x);
+          } else {
+            angle = Math.atan2(ball.y - this.y, ball.x - this.x);
+          }
           ball.vx = Math.cos(angle) * this.kickPower;
           ball.vy = Math.sin(angle) * this.kickPower;
         }
       }
 
       draw() {
-        // Body
         ctx.beginPath();
         ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
         ctx.fillStyle = this.color;
         ctx.fill();
-        ctx.strokeStyle = '#fff';
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.5;
         ctx.stroke();
 
-        // Direction indicator for human
         if (this.isHuman) {
           ctx.beginPath();
           ctx.arc(this.x, this.y, 5, 0, Math.PI * 2);
@@ -180,7 +185,6 @@
       }
     }
 
-    // Ball class
     class Ball {
       constructor() {
         this.reset();
@@ -198,24 +202,22 @@
         this.x += this.vx;
         this.y += this.vy;
 
-        // Friction
-        this.vx *= 0.985;
-        this.vy *= 0.985;
+        this.vx *= 0.984;
+        this.vy *= 0.984;
 
-        // Bounce off top/bottom
+        // Top / Bottom walls
         if (this.y - this.radius < FIELD.y) {
           this.y = FIELD.y + this.radius;
-          this.vy *= -0.8;
+          this.vy *= -0.75;
         }
         if (this.y + this.radius > FIELD.y + FIELD.h) {
           this.y = FIELD.y + FIELD.h - this.radius;
-          this.vy *= -0.8;
+          this.vy *= -0.75;
         }
 
-        // Left goal / wall
+        // Left side
         if (this.x - this.radius < FIELD.x) {
           if (this.y > H/2 - GOAL_W/2 && this.y < H/2 + GOAL_W/2) {
-            // Goal for AI
             scoreAI++;
             document.getElementById('scoreAI').textContent = scoreAI;
             this.reset();
@@ -226,10 +228,9 @@
           }
         }
 
-        // Right goal / wall
+        // Right side
         if (this.x + this.radius > FIELD.x + FIELD.w) {
           if (this.y > H/2 - GOAL_W/2 && this.y < H/2 + GOAL_W/2) {
-            // Goal for You
             scoreYou++;
             document.getElementById('scoreYou').textContent = scoreYou;
             this.reset();
@@ -245,7 +246,7 @@
         // Shadow
         ctx.beginPath();
         ctx.arc(this.x + 2, this.y + 3, this.radius, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(0,0,0,0.3)';
+        ctx.fillStyle = 'rgba(0,0,0,0.25)';
         ctx.fill();
 
         // Ball
@@ -268,23 +269,19 @@
     function createPlayers() {
       players = [];
 
-      // YOUR TEAM (left side) - 5 players
-      // Goalkeeper
-      players.push(new Player(FIELD.x + 50, H/2, 'you'));
-      // Defenders
-      players.push(new Player(FIELD.x + 160, H/2 - 100, 'you'));
-      players.push(new Player(FIELD.x + 160, H/2 + 100, 'you'));
-      // Midfielder / Human
-      players.push(new Player(FIELD.x + 280, H/2, 'you', true)); // Human player
-      // Forward
-      players.push(new Player(FIELD.x + 380, H/2 - 60, 'you'));
+      // Your team (left)
+      players.push(new Player(FIELD.x + 50, H/2, 'you'));               // GK
+      players.push(new Player(FIELD.x + 150, H/2 - 110, 'you'));
+      players.push(new Player(FIELD.x + 150, H/2 + 110, 'you'));
+      players.push(new Player(FIELD.x + 280, H/2, 'you', true));         // Human
+      players.push(new Player(FIELD.x + 370, H/2 - 70, 'you'));
 
-      // AI TEAM (right side) - 5 players
+      // AI team (right)
       players.push(new Player(FIELD.x + FIELD.w - 50, H/2, 'ai'));
-      players.push(new Player(FIELD.x + FIELD.w - 160, H/2 - 100, 'ai'));
-      players.push(new Player(FIELD.x + FIELD.w - 160, H/2 + 100, 'ai'));
+      players.push(new Player(FIELD.x + FIELD.w - 150, H/2 - 110, 'ai'));
+      players.push(new Player(FIELD.x + FIELD.w - 150, H/2 + 110, 'ai'));
       players.push(new Player(FIELD.x + FIELD.w - 280, H/2, 'ai'));
-      players.push(new Player(FIELD.x + FIELD.w - 380, H/2 + 60, 'ai'));
+      players.push(new Player(FIELD.x + FIELD.w - 370, H/2 + 70, 'ai'));
     }
 
     function resetPositions() {
@@ -323,7 +320,6 @@
         const minDist = ball.radius + p.radius;
 
         if (dist < minDist && dist > 0) {
-          // Push ball away
           const nx = dx / dist;
           const ny = dy / dist;
           const overlap = minDist - dist;
@@ -331,15 +327,14 @@
           ball.x += nx * overlap;
           ball.y += ny * overlap;
 
-          // Transfer some velocity
-          ball.vx += p.vx * 0.6;
-          ball.vy += p.vy * 0.6;
+          ball.vx += p.vx * 0.55;
+          ball.vy += p.vy * 0.55;
         }
       }
     }
 
     function drawField() {
-      // Grass
+      // Grass base
       ctx.fillStyle = '#15803d';
       ctx.fillRect(FIELD.x, FIELD.y, FIELD.w, FIELD.h);
 
@@ -375,15 +370,13 @@
 
       // Goals
       ctx.fillStyle = '#1e293b';
-      // Left goal
       ctx.fillRect(FIELD.x - GOAL_D, H/2 - GOAL_W/2, GOAL_D, GOAL_W);
       ctx.strokeRect(FIELD.x - GOAL_D, H/2 - GOAL_W/2, GOAL_D, GOAL_W);
-      // Right goal
       ctx.fillRect(FIELD.x + FIELD.w, H/2 - GOAL_W/2, GOAL_D, GOAL_W);
       ctx.strokeRect(FIELD.x + FIELD.w, H/2 - GOAL_W/2, GOAL_D, GOAL_W);
 
-      // Goal areas
-      ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+      // Penalty areas
+      ctx.strokeStyle = 'rgba(255,255,255,0.6)';
       ctx.lineWidth = 2;
       ctx.strokeRect(FIELD.x, H/2 - 90, 80, 180);
       ctx.strokeRect(FIELD.x + FIELD.w - 80, H/2 - 90, 80, 180);
@@ -393,13 +386,11 @@
       const dt = Math.min((timestamp - lastTime) / 16.67, 2);
       lastTime = timestamp;
 
-      // Update
       for (const p of players) p.update(dt);
       ball.update();
       collidePlayers();
       collideBallPlayers();
 
-      // Draw
       ctx.clearRect(0, 0, W, H);
       drawField();
       for (const p of players) p.draw();
@@ -408,14 +399,10 @@
       requestAnimationFrame(gameLoop);
     }
 
-    // Input
+    // Keyboard
     window.addEventListener('keydown', e => {
       keys[e.key] = true;
-      if (e.key === ' ' || e.code === 'Space') {
-        e.preventDefault();
-        const human = players.find(p => p.isHuman);
-        if (human) human.kick();
-      }
+
       if (e.key === 'r' || e.key === 'R') {
         scoreYou = 0;
         scoreAI = 0;
@@ -429,7 +416,23 @@
       keys[e.key] = false;
     });
 
-    // Start
+    // Mouse tracking + Shoot
+    canvas.addEventListener('mousemove', e => {
+      const rect = canvas.getBoundingClientRect();
+      mouse.x = e.clientX - rect.left;
+      mouse.y = e.clientY - rect.top;
+    });
+
+    canvas.addEventListener('mousedown', e => {
+      if (e.button === 0) { // Left click
+        const human = players.find(p => p.isHuman);
+        if (human) {
+          human.kick(mouse.x, mouse.y); // Kick towards mouse
+        }
+      }
+    });
+
+    // Start game
     ball = new Ball();
     createPlayers();
     requestAnimationFrame(gameLoop);
