@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>5v5 Football</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #0f172a;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      color: white;
+      overflow: hidden;
+    }
+    h1 {
+      margin-bottom: 8px;
+      font-size: 2rem;
+      color: #fbbf24;
+      text-shadow: 0 0 15px rgba(251, 191, 36, 0.4);
+    }
+    .subtitle {
+      color: #94a3b8;
+      margin-bottom: 16px;
+      font-size: 0.95rem;
+    }
+    #gameCanvas {
+      border: 3px solid #334155;
+      border-radius: 8px;
+      background: #166534;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+      cursor: none;
+    }
+    .controls {
+      margin-top: 14px;
+      color: #94a3b8;
+      font-size: 0.9rem;
+      text-align: center;
+    }
+    .controls strong { color: #fbbf24; }
+    #scoreBoard {
+      display: flex;
+      gap: 40px;
+      margin-bottom: 12px;
+      font-size: 1.6rem;
+      font-weight: bold;
+    }
+    .team-score { display: flex; align-items: center; gap: 10px; }
+    .blue { color: #60a5fa; }
+    .red { color: #f87171; }
+  </style>
+</head>
+<body>
+  <h1>5v5 FOOTBALL</h1>
+  <div id="scoreBoard">
+    <div class="team-score blue">YOU <span id="scoreYou">0</span></div>
+    <div class="team-score red">AI <span id="scoreAI">0</span></div>
+  </div>
+  <canvas id="gameCanvas" width="1000" height="600"></canvas>
+  <div class="controls">
+    <strong>Arrow Keys / WASD</strong> = Move &nbsp;&nbsp;|&nbsp;&nbsp;
+    <strong>Space</strong> = Kick &nbsp;&nbsp;|&nbsp;&nbsp;
+    <strong>R</strong> = Reset
+  </div>
+
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width;
+    const H = canvas.height;
+
+    // Field dimensions
+    const FIELD = { x: 40, y: 30, w: 920, h: 540 };
+    const GOAL_W = 120;
+    const GOAL_D = 20;
+
+    // Game state
+    let scoreYou = 0;
+    let scoreAI = 0;
+    let keys = {};
+    let ball = null;
+    let players = [];
+    let lastTime = 0;
+
+    // Player class
+    class Player {
+      constructor(x, y, team, isHuman = false) {
+        this.x = x;
+        this.y = y;
+        this.vx = 0;
+        this.vy = 0;
+        this.radius = 14;
+        this.team = team; // 'you' or 'ai'
+        this.isHuman = isHuman;
+        this.speed = isHuman ? 3.2 : 2.4;
+        this.kickPower = 9;
+        this.color = team === 'you' ? '#3b82f6' : '#ef4444';
+        this.number = 0;
+      }
+
+      update(dt) {
+        if (this.isHuman) {
+          // Human control
+          this.vx = 0;
+          this.vy = 0;
+          if (keys['ArrowUp'] || keys['w'] || keys['W']) this.vy = -this.speed;
+          if (keys['ArrowDown'] || keys['s'] || keys['S']) this.vy = this.speed;
+          if (keys['ArrowLeft'] || keys['a'] || keys['A']) this.vx = -this.speed;
+          if (keys['ArrowRight'] || keys['d'] || keys['D']) this.vx = this.speed;
+
+          // Normalize diagonal
+          if (this.vx !== 0 && this.vy !== 0) {
+            this.vx *= 0.707;
+            this.vy *= 0.707;
+          }
+        } else {
+          // Simple AI
+          this.aiBehavior();
+        }
+
+        this.x += this.vx;
+        this.y += this.vy;
+
+        // Keep inside field
+        this.x = Math.max(FIELD.x + this.radius, Math.min(FIELD.x + FIELD.w - this.radius, this.x));
+        this.y = Math.max(FIELD.y + this.radius, Math.min(FIELD.y + FIELD.h - this.radius, this.y));
+      }
+
+      aiBehavior() {
+        const target = ball;
+        const dist = Math.hypot(target.x - this.x, target.y - this.y);
+
+        // Move towards ball if close enough or random chance
+        if (dist < 180 || Math.random() < 0.02) {
+          const angle = Math.atan2(target.y - this.y, target.x - this.x);
+          this.vx = Math.cos(angle) * this.speed * 0.9;
+          this.vy = Math.sin(angle) * this.speed * 0.9;
+
+          // Kick if very close
+          if (dist < 28 && Math.random() < 0.08) {
+            this.kick();
+          }
+        } else {
+          // Return to formation slightly
+          this.vx *= 0.9;
+          this.vy *= 0.9;
+        }
+      }
+
+      kick() {
+        const dist = Math.hypot(ball.x - this.x, ball.y - this.y);
+        if (dist < 32) {
+          const angle = Math.atan2(ball.y - this.y, ball.x - this.x);
+          ball.vx = Math.cos(angle) * this.kickPower;
+          ball.vy = Math.sin(angle) * this.kickPower;
+        }
+      }
+
+      draw() {
+        // Body
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+        ctx.fillStyle = this.color;
+        ctx.fill();
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Direction indicator for human
+        if (this.isHuman) {
+          ctx.beginPath();
+          ctx.arc(this.x, this.y, 5, 0, Math.PI * 2);
+          ctx.fillStyle = '#fbbf24';
+          ctx.fill();
+        }
+      }
+    }
+
+    // Ball class
+    class Ball {
+      constructor() {
+        this.reset();
+      }
+
+      reset() {
+        this.x = W / 2;
+        this.y = H / 2;
+        this.vx = 0;
+        this.vy = 0;
+        this.radius = 9;
+      }
+
+      update() {
+        this.x += this.vx;
+        this.y += this.vy;
+
+        // Friction
+        this.vx *= 0.985;
+        this.vy *= 0.985;
+
+        // Bounce off top/bottom
+        if (this.y - this.radius < FIELD.y) {
+          this.y = FIELD.y + this.radius;
+          this.vy *= -0.8;
+        }
+        if (this.y + this.radius > FIELD.y + FIELD.h) {
+          this.y = FIELD.y + FIELD.h - this.radius;
+          this.vy *= -0.8;
+        }
+
+        // Left goal / wall
+        if (this.x - this.radius < FIELD.x) {
+          if (this.y > H/2 - GOAL_W/2 && this.y < H/2 + GOAL_W/2) {
+            // Goal for AI
+            scoreAI++;
+            document.getElementById('scoreAI').textContent = scoreAI;
+            this.reset();
+            resetPositions();
+          } else {
+            this.x = FIELD.x + this.radius;
+            this.vx *= -0.7;
+          }
+        }
+
+        // Right goal / wall
+        if (this.x + this.radius > FIELD.x + FIELD.w) {
+          if (this.y > H/2 - GOAL_W/2 && this.y < H/2 + GOAL_W/2) {
+            // Goal for You
+            scoreYou++;
+            document.getElementById('scoreYou').textContent = scoreYou;
+            this.reset();
+            resetPositions();
+          } else {
+            this.x = FIELD.x + FIELD.w - this.radius;
+            this.vx *= -0.7;
+          }
+        }
+      }
+
+      draw() {
+        // Shadow
+        ctx.beginPath();
+        ctx.arc(this.x + 2, this.y + 3, this.radius, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(0,0,0,0.3)';
+        ctx.fill();
+
+        // Ball
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fill();
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Simple pattern
+        ctx.beginPath();
+        ctx.arc(this.x - 3, this.y - 2, 3, 0, Math.PI * 2);
+        ctx.fillStyle = '#0f172a';
+        ctx.fill();
+      }
+    }
+
+    function createPlayers() {
+      players = [];
+
+      // YOUR TEAM (left side) - 5 players
+      // Goalkeeper
+      players.push(new Player(FIELD.x + 50, H/2, 'you'));
+      // Defenders
+      players.push(new Player(FIELD.x + 160, H/2 - 100, 'you'));
+      players.push(new Player(FIELD.x + 160, H/2 + 100, 'you'));
+      // Midfielder / Human
+      players.push(new Player(FIELD.x + 280, H/2, 'you', true)); // Human player
+      // Forward
+      players.push(new Player(FIELD.x + 380, H/2 - 60, 'you'));
+
+      // AI TEAM (right side) - 5 players
+      players.push(new Player(FIELD.x + FIELD.w - 50, H/2, 'ai'));
+      players.push(new Player(FIELD.x + FIELD.w - 160, H/2 - 100, 'ai'));
+      players.push(new Player(FIELD.x + FIELD.w - 160, H/2 + 100, 'ai'));
+      players.push(new Player(FIELD.x + FIELD.w - 280, H/2, 'ai'));
+      players.push(new Player(FIELD.x + FIELD.w - 380, H/2 + 60, 'ai'));
+    }
+
+    function resetPositions() {
+      createPlayers();
+      ball.reset();
+    }
+
+    function collidePlayers() {
+      for (let i = 0; i < players.length; i++) {
+        for (let j = i + 1; j < players.length; j++) {
+          const a = players[i];
+          const b = players[j];
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const dist = Math.hypot(dx, dy);
+          const minDist = a.radius + b.radius;
+
+          if (dist < minDist && dist > 0) {
+            const overlap = (minDist - dist) / 2;
+            const nx = dx / dist;
+            const ny = dy / dist;
+            a.x -= nx * overlap;
+            a.y -= ny * overlap;
+            b.x += nx * overlap;
+            b.y += ny * overlap;
+          }
+        }
+      }
+    }
+
+    function collideBallPlayers() {
+      for (const p of players) {
+        const dx = ball.x - p.x;
+        const dy = ball.y - p.y;
+        const dist = Math.hypot(dx, dy);
+        const minDist = ball.radius + p.radius;
+
+        if (dist < minDist && dist > 0) {
+          // Push ball away
+          const nx = dx / dist;
+          const ny = dy / dist;
+          const overlap = minDist - dist;
+
+          ball.x += nx * overlap;
+          ball.y += ny * overlap;
+
+          // Transfer some velocity
+          ball.vx += p.vx * 0.6;
+          ball.vy += p.vy * 0.6;
+        }
+      }
+    }
+
+    function drawField() {
+      // Grass
+      ctx.fillStyle = '#15803d';
+      ctx.fillRect(FIELD.x, FIELD.y, FIELD.w, FIELD.h);
+
+      // Stripes
+      ctx.fillStyle = '#166534';
+      for (let i = 0; i < 10; i++) {
+        if (i % 2 === 0) {
+          ctx.fillRect(FIELD.x + i * (FIELD.w / 10), FIELD.y, FIELD.w / 10, FIELD.h);
+        }
+      }
+
+      // Border
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(FIELD.x, FIELD.y, FIELD.w, FIELD.h);
+
+      // Center line
+      ctx.beginPath();
+      ctx.moveTo(W/2, FIELD.y);
+      ctx.lineTo(W/2, FIELD.y + FIELD.h);
+      ctx.stroke();
+
+      // Center circle
+      ctx.beginPath();
+      ctx.arc(W/2, H/2, 70, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Center spot
+      ctx.beginPath();
+      ctx.arc(W/2, H/2, 5, 0, Math.PI * 2);
+      ctx.fillStyle = '#fff';
+      ctx.fill();
+
+      // Goals
+      ctx.fillStyle = '#1e293b';
+      // Left goal
+      ctx.fillRect(FIELD.x - GOAL_D, H/2 - GOAL_W/2, GOAL_D, GOAL_W);
+      ctx.strokeRect(FIELD.x - GOAL_D, H/2 - GOAL_W/2, GOAL_D, GOAL_W);
+      // Right goal
+      ctx.fillRect(FIELD.x + FIELD.w, H/2 - GOAL_W/2, GOAL_D, GOAL_W);
+      ctx.strokeRect(FIELD.x + FIELD.w, H/2 - GOAL_W/2, GOAL_D, GOAL_W);
+
+      // Goal areas
+      ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(FIELD.x, H/2 - 90, 80, 180);
+      ctx.strokeRect(FIELD.x + FIELD.w - 80, H/2 - 90, 80, 180);
+    }
+
+    function gameLoop(timestamp) {
+      const dt = Math.min((timestamp - lastTime) / 16.67, 2);
+      lastTime = timestamp;
+
+      // Update
+      for (const p of players) p.update(dt);
+      ball.update();
+      collidePlayers();
+      collideBallPlayers();
+
+      // Draw
+      ctx.clearRect(0, 0, W, H);
+      drawField();
+      for (const p of players) p.draw();
+      ball.draw();
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    // Input
+    window.addEventListener('keydown', e => {
+      keys[e.key] = true;
+      if (e.key === ' ' || e.code === 'Space') {
+        e.preventDefault();
+        const human = players.find(p => p.isHuman);
+        if (human) human.kick();
+      }
+      if (e.key === 'r' || e.key === 'R') {
+        scoreYou = 0;
+        scoreAI = 0;
+        document.getElementById('scoreYou').textContent = 0;
+        document.getElementById('scoreAI').textContent = 0;
+        resetPositions();
+      }
+    });
+
+    window.addEventListener('keyup', e => {
+      keys[e.key] = false;
+    });
+
+    // Start
+    ball = new Ball();
+    createPlayers();
+    requestAnimationFrame(gameLoop);
+  </script>
+</body>
+</html>
