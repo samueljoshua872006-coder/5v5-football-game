@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>5v5 Football</title>
+  <title>5v5 Football - Realistic</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
@@ -16,17 +16,40 @@
       font-family: 'Segoe UI', system-ui, sans-serif;
       color: white;
       overflow: hidden;
+      user-select: none;
     }
     h1 {
-      margin-bottom: 8px;
-      font-size: 2rem;
+      margin-bottom: 6px;
+      font-size: 1.9rem;
       color: #fbbf24;
       text-shadow: 0 0 15px rgba(251, 191, 36, 0.4);
     }
-    .subtitle {
-      color: #94a3b8;
-      margin-bottom: 16px;
-      font-size: 0.95rem;
+    #topBar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 1000px;
+      margin-bottom: 8px;
+      font-size: 1.15rem;
+    }
+    #scoreBoard {
+      display: flex;
+      gap: 30px;
+      font-size: 1.6rem;
+      font-weight: bold;
+    }
+    .team-score { display: flex; align-items: center; gap: 10px; }
+    .blue { color: #60a5fa; }
+    .red { color: #f87171; }
+    #timer {
+      font-size: 1.5rem;
+      font-weight: bold;
+      color: #fbbf24;
+      background: #1e293b;
+      padding: 6px 18px;
+      border-radius: 8px;
+      min-width: 90px;
+      text-align: center;
     }
     #gameCanvas {
       border: 3px solid #334155;
@@ -36,39 +59,109 @@
       cursor: crosshair;
     }
     .controls {
-      margin-top: 14px;
+      margin-top: 12px;
       color: #94a3b8;
-      font-size: 0.95rem;
+      font-size: 0.92rem;
       text-align: center;
-      line-height: 1.6;
+      line-height: 1.5;
     }
     .controls strong { color: #fbbf24; }
-    #scoreBoard {
-      display: flex;
-      gap: 50px;
-      margin-bottom: 12px;
-      font-size: 1.7rem;
+
+    /* Goal notification */
+    #goalNotice {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(15, 23, 42, 0.95);
+      border: 3px solid #fbbf24;
+      border-radius: 16px;
+      padding: 28px 50px;
+      text-align: center;
+      z-index: 100;
+      display: none;
+      box-shadow: 0 0 40px rgba(251, 191, 36, 0.3);
+    }
+    #goalNotice h2 {
+      font-size: 2.4rem;
+      color: #fbbf24;
+      margin-bottom: 10px;
+    }
+    #goalNotice p {
+      font-size: 1.25rem;
+      color: #e2e8f0;
+      margin: 6px 0;
+    }
+    #goalNotice .assist {
+      color: #94a3b8;
+      font-size: 1.05rem;
+    }
+
+    /* Match end */
+    #matchEnd {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(15, 23, 42, 0.97);
+      border: 3px solid #fbbf24;
+      border-radius: 16px;
+      padding: 35px 60px;
+      text-align: center;
+      z-index: 101;
+      display: none;
+    }
+    #matchEnd h2 {
+      font-size: 2.6rem;
+      margin-bottom: 15px;
+    }
+    #matchEnd button {
+      margin-top: 20px;
+      padding: 12px 36px;
+      font-size: 1.1rem;
+      background: #16a34a;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
       font-weight: bold;
     }
-    .team-score { display: flex; align-items: center; gap: 12px; }
-    .blue { color: #60a5fa; }
-    .red { color: #f87171; }
   </style>
 </head>
 <body>
   <h1>5v5 FOOTBALL</h1>
-  <div id="scoreBoard">
-    <div class="team-score blue">YOU <span id="scoreYou">0</span></div>
-    <div class="team-score red">AI <span id="scoreAI">0</span></div>
+
+  <div id="topBar">
+    <div id="scoreBoard">
+      <div class="team-score blue">YOU <span id="scoreYou">0</span></div>
+      <div class="team-score red">AI <span id="scoreAI">0</span></div>
+    </div>
+    <div id="timer">00:00</div>
   </div>
+
   <canvas id="gameCanvas" width="1000" height="600"></canvas>
+
   <div class="controls">
-    <strong>W</strong> = Forward &nbsp;&nbsp;
-    <strong>A</strong> = Left &nbsp;&nbsp;
-    <strong>S</strong> = Back &nbsp;&nbsp;
-    <strong>D</strong> = Right<br>
-    <strong>Mouse Click</strong> = Shoot &nbsp;&nbsp;|&nbsp;&nbsp;
-    <strong>R</strong> = Reset
+    <strong>W</strong> Forward &nbsp;
+    <strong>A</strong> Left &nbsp;
+    <strong>S</strong> Back &nbsp;
+    <strong>D</strong> Right &nbsp;&nbsp;|&nbsp;&nbsp;
+    <strong>Mouse Click</strong> Shoot &nbsp;&nbsp;|&nbsp;&nbsp;
+    <strong>R</strong> Reset
+  </div>
+
+  <!-- Goal Notification -->
+  <div id="goalNotice">
+    <h2>GOAL!</h2>
+    <p id="scorerText">Player scored!</p>
+    <p class="assist" id="assistText"></p>
+  </div>
+
+  <!-- Match End Screen -->
+  <div id="matchEnd">
+    <h2 id="finalResult">Full Time</h2>
+    <p id="finalScore" style="font-size:1.5rem; margin-top:10px;"></p>
+    <button onclick="restartMatch()">Play Again</button>
   </div>
 
   <script>
@@ -77,10 +170,17 @@
     const W = canvas.width;
     const H = canvas.height;
 
-    // Field
     const FIELD = { x: 40, y: 30, w: 920, h: 540 };
-    const GOAL_W = 120;
-    const GOAL_D = 20;
+    const GOAL_W = 130;
+    const GOAL_D = 22;
+
+    // ========== PLAYER NAMES ==========
+    const YOUR_TEAM_NAMES = [
+      "Marcus", "Leo", "Diego", "Kai", "Noah"
+    ];
+    const AI_TEAM_NAMES = [
+      "Rafael", "Viktor", "Omar", "Felix", "Luca"
+    ];
 
     let scoreYou = 0;
     let scoreAI = 0;
@@ -90,35 +190,41 @@
     let lastTime = 0;
     let mouse = { x: 0, y: 0 };
 
+    // Timer (90 minutes real-time accelerated)
+    // 1 real second = 1 game minute → full match ≈ 90 seconds
+    let matchSeconds = 0;          // game minutes * 60
+    let matchRunning = true;
+    let lastTouch = null;          // last player who touched ball
+    let secondLastTouch = null;    // for assist
+
     class Player {
-      constructor(x, y, team, isHuman = false) {
+      constructor(x, y, team, name, isHuman = false) {
         this.x = x;
         this.y = y;
         this.vx = 0;
         this.vy = 0;
-        this.radius = 14;
+        this.radius = 13;
         this.team = team;
+        this.name = name;
         this.isHuman = isHuman;
-        this.speed = isHuman ? 3.4 : 2.5;
-        this.kickPower = 10;
-        this.color = team === 'you' ? '#3b82f6' : '#ef4444';
+        this.speed = isHuman ? 3.5 : 2.55;
+        this.kickPower = 10.5;
+        this.color = team === 'you' ? '#2563eb' : '#dc2626';
+        this.skin = '#fcd34d';
+        this.hair = team === 'you' ? '#1e293b' : '#44403c';
       }
 
-      update(dt) {
+      update() {
+        if (!matchRunning) return;
+
         if (this.isHuman) {
           this.vx = 0;
           this.vy = 0;
-
-          // W = Forward (up)
           if (keys['w'] || keys['W']) this.vy = -this.speed;
-          // S = Back (down)
           if (keys['s'] || keys['S']) this.vy = this.speed;
-          // A = Left
           if (keys['a'] || keys['A']) this.vx = -this.speed;
-          // D = Right
           if (keys['d'] || keys['D']) this.vx = this.speed;
 
-          // Diagonal normalization
           if (this.vx !== 0 && this.vy !== 0) {
             this.vx *= 0.707;
             this.vy *= 0.707;
@@ -130,7 +236,6 @@
         this.x += this.vx;
         this.y += this.vy;
 
-        // Keep inside field
         this.x = Math.max(FIELD.x + this.radius, Math.min(FIELD.x + FIELD.w - this.radius, this.x));
         this.y = Math.max(FIELD.y + this.radius, Math.min(FIELD.y + FIELD.h - this.radius, this.y));
       }
@@ -138,47 +243,103 @@
       aiBehavior() {
         const dist = Math.hypot(ball.x - this.x, ball.y - this.y);
 
-        if (dist < 200 || Math.random() < 0.015) {
+        if (dist < 220 || Math.random() < 0.012) {
           const angle = Math.atan2(ball.y - this.y, ball.x - this.x);
-          this.vx = Math.cos(angle) * this.speed * 0.95;
-          this.vy = Math.sin(angle) * this.speed * 0.95;
+          this.vx = Math.cos(angle) * this.speed * 0.92;
+          this.vy = Math.sin(angle) * this.speed * 0.92;
 
-          if (dist < 30 && Math.random() < 0.1) {
+          if (dist < 32 && Math.random() < 0.09) {
             this.kick();
           }
         } else {
-          this.vx *= 0.92;
-          this.vy *= 0.92;
+          this.vx *= 0.9;
+          this.vy *= 0.9;
         }
       }
 
       kick(targetX = null, targetY = null) {
         const dist = Math.hypot(ball.x - this.x, ball.y - this.y);
-        if (dist < 36) {
+        if (dist < 38) {
           let angle;
-          if (targetX !== null && targetY !== null) {
-            // Kick towards mouse position
+          if (targetX !== null) {
             angle = Math.atan2(targetY - this.y, targetX - this.x);
           } else {
             angle = Math.atan2(ball.y - this.y, ball.x - this.x);
           }
           ball.vx = Math.cos(angle) * this.kickPower;
           ball.vy = Math.sin(angle) * this.kickPower;
+
+          // Track touches for scorer / assist
+          if (lastTouch !== this) {
+            secondLastTouch = lastTouch;
+            lastTouch = this;
+          }
         }
       }
 
+      // Draw more realistic human figure
       draw() {
+        const x = this.x;
+        const y = this.y;
+
+        // Shadow
         ctx.beginPath();
-        ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
-        ctx.fillStyle = this.color;
+        ctx.ellipse(x, y + 16, 12, 5, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(0,0,0,0.3)';
         ctx.fill();
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 2.5;
+
+        // Legs
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(x - 5, y + 4);
+        ctx.lineTo(x - 8, y + 16);
+        ctx.moveTo(x + 5, y + 4);
+        ctx.lineTo(x + 8, y + 16);
         ctx.stroke();
 
+        // Body (shirt)
+        ctx.fillStyle = this.color;
+        ctx.beginPath();
+        ctx.roundRect(x - 10, y - 12, 20, 18, 4);
+        ctx.fill();
+
+        // Arms
+        ctx.strokeStyle = this.skin;
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.moveTo(x - 10, y - 6);
+        ctx.lineTo(x - 16, y + 4);
+        ctx.moveTo(x + 10, y - 6);
+        ctx.lineTo(x + 16, y + 4);
+        ctx.stroke();
+
+        // Head
+        ctx.beginPath();
+        ctx.arc(x, y - 18, 9, 0, Math.PI * 2);
+        ctx.fillStyle = this.skin;
+        ctx.fill();
+        ctx.strokeStyle = '#d97706';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // Hair
+        ctx.beginPath();
+        ctx.arc(x, y - 20, 8, Math.PI, 0);
+        ctx.fillStyle = this.hair;
+        ctx.fill();
+
+        // Name above head
+        ctx.fillStyle = this.isHuman ? '#fbbf24' : '#e2e8f0';
+        ctx.font = 'bold 11px Segoe UI';
+        ctx.textAlign = 'center';
+        ctx.fillText(this.name, x, y - 30);
+
+        // Human indicator
         if (this.isHuman) {
           ctx.beginPath();
-          ctx.arc(this.x, this.y, 5, 0, Math.PI * 2);
+          ctx.arc(x, y - 5, 3, 0, Math.PI * 2);
           ctx.fillStyle = '#fbbf24';
           ctx.fill();
         }
@@ -195,17 +356,18 @@
         this.y = H / 2;
         this.vx = 0;
         this.vy = 0;
-        this.radius = 9;
+        this.radius = 8;
       }
 
       update() {
+        if (!matchRunning) return;
+
         this.x += this.vx;
         this.y += this.vy;
+        this.vx *= 0.983;
+        this.vy *= 0.983;
 
-        this.vx *= 0.984;
-        this.vy *= 0.984;
-
-        // Top / Bottom walls
+        // Top / Bottom
         if (this.y - this.radius < FIELD.y) {
           this.y = FIELD.y + this.radius;
           this.vy *= -0.75;
@@ -215,11 +377,13 @@
           this.vy *= -0.75;
         }
 
-        // Left side
+        // Left goal / wall
         if (this.x - this.radius < FIELD.x) {
           if (this.y > H/2 - GOAL_W/2 && this.y < H/2 + GOAL_W/2) {
+            // AI scores
             scoreAI++;
             document.getElementById('scoreAI').textContent = scoreAI;
+            showGoalNotice(lastTouch, secondLastTouch, 'ai');
             this.reset();
             resetPositions();
           } else {
@@ -228,11 +392,13 @@
           }
         }
 
-        // Right side
+        // Right goal / wall
         if (this.x + this.radius > FIELD.x + FIELD.w) {
           if (this.y > H/2 - GOAL_W/2 && this.y < H/2 + GOAL_W/2) {
+            // You score
             scoreYou++;
             document.getElementById('scoreYou').textContent = scoreYou;
+            showGoalNotice(lastTouch, secondLastTouch, 'you');
             this.reset();
             resetPositions();
           } else {
@@ -243,13 +409,11 @@
       }
 
       draw() {
-        // Shadow
         ctx.beginPath();
-        ctx.arc(this.x + 2, this.y + 3, this.radius, 0, Math.PI * 2);
+        ctx.arc(this.x + 2, this.y + 2, this.radius, 0, Math.PI * 2);
         ctx.fillStyle = 'rgba(0,0,0,0.25)';
         ctx.fill();
 
-        // Ball
         ctx.beginPath();
         ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
         ctx.fillStyle = '#f8fafc';
@@ -258,9 +422,8 @@
         ctx.lineWidth = 1.5;
         ctx.stroke();
 
-        // Simple pattern
         ctx.beginPath();
-        ctx.arc(this.x - 3, this.y - 2, 3, 0, Math.PI * 2);
+        ctx.arc(this.x - 2, this.y - 2, 2.5, 0, Math.PI * 2);
         ctx.fillStyle = '#0f172a';
         ctx.fill();
       }
@@ -269,24 +432,96 @@
     function createPlayers() {
       players = [];
 
-      // Your team (left)
-      players.push(new Player(FIELD.x + 50, H/2, 'you'));               // GK
-      players.push(new Player(FIELD.x + 150, H/2 - 110, 'you'));
-      players.push(new Player(FIELD.x + 150, H/2 + 110, 'you'));
-      players.push(new Player(FIELD.x + 280, H/2, 'you', true));         // Human
-      players.push(new Player(FIELD.x + 370, H/2 - 70, 'you'));
+      // YOUR TEAM (left) - names from YOUR_TEAM_NAMES
+      players.push(new Player(FIELD.x + 55, H/2, 'you', YOUR_TEAM_NAMES[0]));          // GK
+      players.push(new Player(FIELD.x + 155, H/2 - 115, 'you', YOUR_TEAM_NAMES[1]));
+      players.push(new Player(FIELD.x + 155, H/2 + 115, 'you', YOUR_TEAM_NAMES[2]));
+      players.push(new Player(FIELD.x + 290, H/2, 'you', YOUR_TEAM_NAMES[3], true));   // Human (Kai)
+      players.push(new Player(FIELD.x + 380, H/2 - 70, 'you', YOUR_TEAM_NAMES[4]));
 
-      // AI team (right)
-      players.push(new Player(FIELD.x + FIELD.w - 50, H/2, 'ai'));
-      players.push(new Player(FIELD.x + FIELD.w - 150, H/2 - 110, 'ai'));
-      players.push(new Player(FIELD.x + FIELD.w - 150, H/2 + 110, 'ai'));
-      players.push(new Player(FIELD.x + FIELD.w - 280, H/2, 'ai'));
-      players.push(new Player(FIELD.x + FIELD.w - 370, H/2 + 70, 'ai'));
+      // AI TEAM (right)
+      players.push(new Player(FIELD.x + FIELD.w - 55, H/2, 'ai', AI_TEAM_NAMES[0]));
+      players.push(new Player(FIELD.x + FIELD.w - 155, H/2 - 115, 'ai', AI_TEAM_NAMES[1]));
+      players.push(new Player(FIELD.x + FIELD.w - 155, H/2 + 115, 'ai', AI_TEAM_NAMES[2]));
+      players.push(new Player(FIELD.x + FIELD.w - 290, H/2, 'ai', AI_TEAM_NAMES[3]));
+      players.push(new Player(FIELD.x + FIELD.w - 380, H/2 + 70, 'ai', AI_TEAM_NAMES[4]));
     }
 
     function resetPositions() {
       createPlayers();
+      lastTouch = null;
+      secondLastTouch = null;
+    }
+
+    function showGoalNotice(scorer, assister, team) {
+      const notice = document.getElementById('goalNotice');
+      const scorerText = document.getElementById('scorerText');
+      const assistText = document.getElementById('assistText');
+
+      if (scorer) {
+        scorerText.textContent = scorer.name + " scored!";
+        scorerText.style.color = team === 'you' ? '#60a5fa' : '#f87171';
+      } else {
+        scorerText.textContent = "Goal!";
+      }
+
+      if (assister && assister !== scorer && assister.team === team) {
+        assistText.textContent = "Assist: " + assister.name;
+      } else {
+        assistText.textContent = "";
+      }
+
+      notice.style.display = 'block';
+      setTimeout(() => {
+        notice.style.display = 'none';
+      }, 2200);
+    }
+
+    function updateTimer() {
+      if (!matchRunning) return;
+
+      matchSeconds += 1; // 1 real second = 1 game minute
+
+      const minutes = Math.floor(matchSeconds);
+      const display = String(minutes).padStart(2, '0') + ":00";
+      document.getElementById('timer').textContent = display;
+
+      if (minutes >= 90) {
+        endMatch();
+      }
+    }
+
+    function endMatch() {
+      matchRunning = false;
+      const result = document.getElementById('finalResult');
+      const scoreText = document.getElementById('finalScore');
+
+      if (scoreYou > scoreAI) {
+        result.textContent = "YOU WIN!";
+        result.style.color = '#4ade80';
+      } else if (scoreAI > scoreYou) {
+        result.textContent = "AI WINS";
+        result.style.color = '#f87171';
+      } else {
+        result.textContent = "DRAW";
+        result.style.color = '#fbbf24';
+      }
+
+      scoreText.textContent = `Final Score: ${scoreYou} - ${scoreAI}`;
+      document.getElementById('matchEnd').style.display = 'block';
+    }
+
+    function restartMatch() {
+      scoreYou = 0;
+      scoreAI = 0;
+      matchSeconds = 0;
+      matchRunning = true;
+      document.getElementById('scoreYou').textContent = 0;
+      document.getElementById('scoreAI').textContent = 0;
+      document.getElementById('timer').textContent = '00:00';
+      document.getElementById('matchEnd').style.display = 'none';
       ball.reset();
+      resetPositions();
     }
 
     function collidePlayers() {
@@ -326,19 +561,22 @@
 
           ball.x += nx * overlap;
           ball.y += ny * overlap;
+          ball.vx += p.vx * 0.5;
+          ball.vy += p.vy * 0.5;
 
-          ball.vx += p.vx * 0.55;
-          ball.vy += p.vy * 0.55;
+          // Update last touch
+          if (lastTouch !== p) {
+            secondLastTouch = lastTouch;
+            lastTouch = p;
+          }
         }
       }
     }
 
     function drawField() {
-      // Grass base
       ctx.fillStyle = '#15803d';
       ctx.fillRect(FIELD.x, FIELD.y, FIELD.w, FIELD.h);
 
-      // Stripes
       ctx.fillStyle = '#166534';
       for (let i = 0; i < 10; i++) {
         if (i % 2 === 0) {
@@ -346,23 +584,19 @@
         }
       }
 
-      // Border
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 3;
       ctx.strokeRect(FIELD.x, FIELD.y, FIELD.w, FIELD.h);
 
-      // Center line
       ctx.beginPath();
       ctx.moveTo(W/2, FIELD.y);
       ctx.lineTo(W/2, FIELD.y + FIELD.h);
       ctx.stroke();
 
-      // Center circle
       ctx.beginPath();
       ctx.arc(W/2, H/2, 70, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Center spot
       ctx.beginPath();
       ctx.arc(W/2, H/2, 5, 0, Math.PI * 2);
       ctx.fillStyle = '#fff';
@@ -375,18 +609,18 @@
       ctx.fillRect(FIELD.x + FIELD.w, H/2 - GOAL_W/2, GOAL_D, GOAL_W);
       ctx.strokeRect(FIELD.x + FIELD.w, H/2 - GOAL_W/2, GOAL_D, GOAL_W);
 
-      // Penalty areas
-      ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+      // Penalty boxes
+      ctx.strokeStyle = 'rgba(255,255,255,0.55)';
       ctx.lineWidth = 2;
-      ctx.strokeRect(FIELD.x, H/2 - 90, 80, 180);
-      ctx.strokeRect(FIELD.x + FIELD.w - 80, H/2 - 90, 80, 180);
+      ctx.strokeRect(FIELD.x, H/2 - 95, 85, 190);
+      ctx.strokeRect(FIELD.x + FIELD.w - 85, H/2 - 95, 85, 190);
     }
 
     function gameLoop(timestamp) {
       const dt = Math.min((timestamp - lastTime) / 16.67, 2);
       lastTime = timestamp;
 
-      for (const p of players) p.update(dt);
+      for (const p of players) p.update();
       ball.update();
       collidePlayers();
       collideBallPlayers();
@@ -399,24 +633,17 @@
       requestAnimationFrame(gameLoop);
     }
 
-    // Keyboard
+    // Input
     window.addEventListener('keydown', e => {
       keys[e.key] = true;
-
       if (e.key === 'r' || e.key === 'R') {
-        scoreYou = 0;
-        scoreAI = 0;
-        document.getElementById('scoreYou').textContent = 0;
-        document.getElementById('scoreAI').textContent = 0;
-        resetPositions();
+        restartMatch();
       }
     });
-
     window.addEventListener('keyup', e => {
       keys[e.key] = false;
     });
 
-    // Mouse tracking + Shoot
     canvas.addEventListener('mousemove', e => {
       const rect = canvas.getBoundingClientRect();
       mouse.x = e.clientX - rect.left;
@@ -424,17 +651,16 @@
     });
 
     canvas.addEventListener('mousedown', e => {
-      if (e.button === 0) { // Left click
+      if (e.button === 0 && matchRunning) {
         const human = players.find(p => p.isHuman);
-        if (human) {
-          human.kick(mouse.x, mouse.y); // Kick towards mouse
-        }
+        if (human) human.kick(mouse.x, mouse.y);
       }
     });
 
-    // Start game
+    // Start
     ball = new Ball();
     createPlayers();
+    setInterval(updateTimer, 1000); // 1 real second = 1 game minute
     requestAnimationFrame(gameLoop);
   </script>
 </body>
